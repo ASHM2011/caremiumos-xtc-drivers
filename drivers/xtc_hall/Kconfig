@@ -1,0 +1,7 @@
+config XTC_HALL
+	tristate "XTC hall sensor driver"
+	depends on OF && GPIOLIB && INPUT
+	help
+	  XTC hall sensor driver for XTC/CaremiumOS watches.
+	  Portable device-tree based implementation; also buildable and testable
+	  under QEMU (see top-level qemu/ directory).

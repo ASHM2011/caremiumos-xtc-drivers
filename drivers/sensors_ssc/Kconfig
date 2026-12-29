@@ -1,0 +1,9 @@
+config XTC_SENSORS_SSC
+	tristate "Qualcomm sensors SSC (SLPI loader and timer ioctl)"
+	depends on OF && REMOTEPROC
+	help
+	  Clean port of the Qualcomm sensors_ssc interface (compatible
+	  "qcom,msm-ssc-sensors"): /dev/sensors with the DSPS slow-timer
+	  ioctl, and /sys/kernel/boot_slpi/{boot,ssr} to boot or restart an
+	  SLPI remoteproc referenced by the optional "qcom,rproc" phandle.
+	  Optional "qcom,firmware-name" overrides the remoteproc firmware.

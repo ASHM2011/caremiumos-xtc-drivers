@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * QEMU arm "virt" overlay for probing the clean NXP PN553/PN544 NFC driver.
+ * PL061 (phandle 0x8004):
+ *   line 0/1: i2c-gpio SDA/SCL, line 2: PN544 IRQ, line 3: VEN,
+ *   line 4: FW download, line 5: eSE power.
+   Both the legacy 4.9 ("gpios") and modern ("sda-gpios"/"scl-gpios")
+ * i2c-gpio bindings are provided.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+			i2c-gpio {
+				compatible = "i2c-gpio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+				gpios = <0x8004 0 0>, <0x8004 1 0>;
+				sda-gpios = <0x8004 0 0>;
+				scl-gpios = <0x8004 1 0>;
+				i2c-gpio,delay-us = <5>;
+				status = "okay";
+
+				pn544@28 {
+					compatible = "nxp,pn544";
+					reg = <0x28>;
+					nxp,pn544-irq = <0x8004 2 0>;
+					nxp,pn544-ven = <0x8004 3 0>;
+					nxp,pn544-fw-dwnld = <0x8004 4 0>;
+					nxp,pn544-ese-pwr = <0x8004 5 0>;
+				};
+			};
+
+			xtc-ssc-sensors {
+				compatible = "qcom,msm-ssc-sensors";
+				status = "okay";
+			};
+		};
+	};
+};

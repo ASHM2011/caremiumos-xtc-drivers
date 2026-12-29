@@ -1,0 +1,7 @@
+config TOUCHSCREEN_ZINITIX_BT541
+	tristate "Zinitix BT541 touchscreen driver"
+	depends on I2C && OF && INPUT && TOUCHSCREEN
+	help
+	  Zinitix BT541 touchscreen driver for XTC/CaremiumOS watches.
+	  Portable device-tree based implementation; also buildable and testable
+	  under QEMU (see top-level qemu/ directory).

@@ -1,0 +1,7 @@
+config XTC_VIBRATOR
+	tristate "XTC GPIO vibrator driver"
+	depends on OF && GPIOLIB && INPUT_FF
+	help
+	  XTC GPIO vibrator driver for XTC/CaremiumOS watches.
+	  Portable device-tree based implementation; also buildable and testable
+	  under QEMU (see top-level qemu/ directory).

@@ -1,0 +1,7 @@
+config SND_SOC_TAS2562_CLEAN
+	tristate "TI TAS2562/TAS2564/TAS2110 smart amplifier (clean mainline backport)"
+	depends on I2C && SND_SOC
+	select REGMAP_I2C
+	help
+	  Clean backport of the mainline Linux TAS2562 ASoC driver to 4.9/5.4,
+	  with the legacy XTC "ti,reset-gpio" shutdown GPIO binding supported.

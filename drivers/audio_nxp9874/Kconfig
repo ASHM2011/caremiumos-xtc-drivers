@@ -1,0 +1,7 @@
+config SND_SOC_TFA98XX
+	tristate "NXP TFA98xx smart amplifier (TFA9896 and compatible)"
+	depends on I2C && SND_SOC
+	help
+	  NXP TFA98xx smart amplifier ASoC driver (GPL-2.0 source from the
+	  public NXP/Goodix tfa98xx tree), adapted for the XTC ND01
+	  "nxp,tfa98xx" device-tree node at I2C address 0x37.

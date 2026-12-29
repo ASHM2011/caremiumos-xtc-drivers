@@ -1,0 +1,213 @@
+Booting Linux on physical CPU 0x0
+Linux version 5.4.210 (ashm@www.schooltest.lab) (gcc version 16.2.1 20260819 (Red Hat Cross 16.2.1-1) (GCC)) #16 SMP Wed Dec 30 00:18:44 CST 2026
+CPU: ARMv7 Processor [414fc0f0] revision 0 (ARMv7), cr=10c5387d
+CPU: div instructions available: patching division code
+CPU: PIPT / VIPT nonaliasing data cache, PIPT instruction cache
+OF: fdt: Machine model: linux,dummy-virt
+random: crng init done
+printk: debug: ignoring loglevel setting.
+Memory policy: Data cache writealloc
+cma: Reserved 16 MiB at 0x4f000000
+On node 0 totalpages: 65536
+  Normal zone: 512 pages used for memmap
+  Normal zone: 0 pages reserved
+  Normal zone: 65536 pages, LIFO batch:15
+psci: probing for conduit method from DT.
+psci: PSCIv1.1 detected in firmware.
+psci: Using standard PSCI v0.2 function IDs
+psci: Trusted OS migration not required
+psci: SMC Calling Convention v1.0
+percpu: Embedded 19 pages/cpu s45708 r8192 d23924 u77824
+pcpu-alloc: s45708 r8192 d23924 u77824 alloc=19*4096
+pcpu-alloc: [0] 0 
+Built 1 zonelists, mobility grouping on.  Total pages: 65024
+Kernel command line: console=ttyAMA0,115200 loglevel=8 ignore_loglevel rdinit=/init panic=-1
+Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)
+Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)
+mem auto-init: stack:off, heap alloc:off, heap free:off
+Memory: 229652K/262144K available (8192K kernel code, 432K rwdata, 1796K rodata, 1024K init, 158K bss, 16108K reserved, 16384K cma-reserved)
+SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+rcu: Hierarchical RCU implementation.
+rcu: 	RCU event tracing is enabled.
+rcu: 	RCU restricting CPUs from NR_CPUS=8 to nr_cpu_ids=1.
+rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+arch_timer: cp15 timer(s) running at 62.50MHz (virt).
+clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x1cd42e208c, max_idle_ns: 881590405314 ns
+sched_clock: 56 bits at 62MHz, resolution 16ns, wraps every 4398046511096ns
+Switching to timer-based delay loop, resolution 16ns
+Console: colour dummy device 80x30
+Calibrating delay loop (skipped), value calculated using timer frequency.. 125.00 BogoMIPS (lpj=625000)
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+CPU: Testing write buffer coherency: ok
+CPU0: Spectre v2: firmware did not set auxiliary control register IBE bit, system vulnerable
+CPU0: Spectre BHB: enabling loop workaround for all CPUs
+/cpus/cpu@0 missing clock-frequency property
+CPU0: thread -1, cpu 0, socket 0, mpidr 80000000
+Setting up static identity map for 0x40100000 - 0x40100060
+rcu: Hierarchical SRCU implementation.
+smp: Bringing up secondary CPUs ...
+smp: Brought up 1 node, 1 CPU
+SMP: Total of 1 processors activated (125.00 BogoMIPS).
+CPU: All CPU(s) started in SVC mode.
+devtmpfs: initialized
+VFP support v0.3: implementor 41 architecture 4 part 30 variant f rev 0
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+futex hash table entries: 256 (order: 2, 16384 bytes, linear)
+NET: Registered protocol family 16
+DMA: preallocated 256 KiB pool for atomic coherent allocations
+cpuidle: using governor ladder
+hw-breakpoint: found 5 (+1 reserved) breakpoint and 4 watchpoint registers.
+hw-breakpoint: maximum watchpoint size is 8 bytes.
+Serial: AMBA PL011 UART driver
+9000000.pl011: ttyAMA0 at MMIO 0x9000000 (irq = 54, base_baud = 0) is a PL011 rev1
+printk: console [ttyAMA0] enabled
+SCSI subsystem initialized
+libata version 3.00 loaded.
+usbcore: registered new interface driver usbfs
+usbcore: registered new interface driver hub
+usbcore: registered new device driver usb
+Advanced Linux Sound Architecture Driver Initialized.
+nfc: nfc_init: NFC Core ver 0.1
+NET: Registered protocol family 39
+clocksource: Switched to clocksource arch_sys_counter
+NET: Registered protocol family 2
+IP idents hash table entries: 4096 (order: 3, 32768 bytes, linear)
+tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 6144 bytes, linear)
+TCP established hash table entries: 2048 (order: 1, 8192 bytes, linear)
+TCP bind hash table entries: 2048 (order: 2, 16384 bytes, linear)
+TCP: Hash tables configured (established 2048 bind 2048)
+UDP hash table entries: 256 (order: 1, 8192 bytes, linear)
+UDP-Lite hash table entries: 256 (order: 1, 8192 bytes, linear)
+NET: Registered protocol family 1
+RPC: Registered named UNIX socket transport module.
+RPC: Registered udp transport module.
+RPC: Registered tcp transport module.
+RPC: Registered tcp NFSv4.1 backchannel transport module.
+Unpacking initramfs...
+Freeing initrd memory: 1808K
+workingset: timestamp_bits=30 max_order=16 bucket_order=0
+squashfs: version 4.0 (2009/01/31) Phillip Lougher
+jffs2: version 2.2. (NAND) © 2001-2006 Red Hat, Inc.
+9p: Installing v9fs 9p2000 file system support
+io scheduler mq-deadline registered
+io scheduler kyber registered
+pl061_gpio 9030000.pl061: PL061 GPIO chip registered
+physmap-flash 0.flash: physmap platform flash device: [mem 0x00000000-0x03ffffff]
+0.flash: Found 2 x16 devices at 0x0 in 32-bit bank. Manufacturer ID 0x000000 Chip ID 0x000000
+Intel/Sharp Extended Query Table at 0x0031
+Using buffer write method
+erase region 0: offset=0x0,size=0x40000,blocks=256
+physmap-flash 0.flash: physmap platform flash device: [mem 0x04000000-0x07ffffff]
+0.flash: Found 2 x16 devices at 0x0 in 32-bit bank. Manufacturer ID 0x000000 Chip ID 0x000000
+Intel/Sharp Extended Query Table at 0x0031
+Using buffer write method
+erase region 0: offset=0x0,size=0x40000,blocks=256
+Concatenating MTD devices:
+(0): "0.flash"
+(1): "0.flash"
+into device "0.flash"
+usbcore: registered new interface driver usb-storage
+rtc-pl031 9010000.pl031: registered as rtc0
+ledtrig-cpu: registered to indicate activity on CPUs
+usbcore: registered new interface driver usbhid
+usbhid: USB HID core driver
+oprofile: no performance counters
+oprofile: using timer interrupt.
+NET: Registered protocol family 17
+9pnet: Installing 9P2000 support
+Registering SWP/SWPB emulation handler
+rtc-pl031 9010000.pl031: setting system clock to 2026-12-29T17:23:58 UTC (1798565038)
+ALSA device list:
+  No soundcards found.
+Freeing unused kernel memory: 1024K
+Run /init as init process
+
+=== XTC_CLEAN_QEMU_TEST_START ===
+QEMU-TEST: mount sysfs -> 0x0000000000000000
+QEMU-TEST: mount proc -> 0x0000000000000000
+QEMU-TEST: mount debugfs -> 0x0000000000000000
+QEMU-TEST: mount devtmpfs -> 0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_misc.ko -> xtc_misc: loading out-of-tree module taints kernel.
+xtc_misc: /sys/class/xtc ready
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_vibrator.ko -> input: xtc_vibrator as /devices/platform/xtc-vibrator/input/input0
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_hall.ko -> input: hall_sensor as /devices/platform/xtc-hall/input/input1
+xtc-hall xtc-hall: hall_init successful (irq=55, poll=0, debounce=20ms)
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_msg_hub.ko -> xtc_msg_hub_init init now!
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_bt_power.ko -> bt_power xtc-bt-power: xtc bt power ready (reset=yes clk=no)
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_bt_lpm.ko -> brcm_lpm xtc-bt-lpm: BlueSleep LPM ready (irq=56)
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/zinitix_bt541.ko -> ret=0x0000000000000000
+QEMU-TEST: init_module /modules/cyttsp5.ko -> ret=0x0000000000000000
+QEMU-TEST: init_module /modules/snd-soc-aw88261.ko -> ret=0x0000000000000000
+QEMU-TEST: init_module /modules/panel_rm69092.ko -> ret=0x0000000000000000
+QEMU-TEST: init_module /modules/pn544_i2c.ko -> Loading pn544 driver
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/xtc_bbd.ko -> ret=0x0000000000000000
+QEMU-TEST: init_module /modules/sensors_ssc.ko -> sensors-ssc xtc-ssc-sensors: no qcom,rproc phandle; SLPI boot disabled
+sensors-ssc xtc-ssc-sensors: sensors SSC clean driver 2.00-clean ready
+ret=0x0000000000000000
+QEMU-TEST: init_module /modules/snd-soc-tas2562.ko -> ret=0x0000000000000000
+QEMU-TEST: init_module /modules/snd-soc-tfa98xx.ko -> tfa98xx_i2c_init(): TFA98XX driver version v6.21.0
+ret=0x0000000000000000
+QEMU-TEST: read /sys/kernel/xtc_msg_hub/msg_switch -> msg hub switch state: 0
+QEMU-TEST: read /sys/kernel/xtc_msg_hub/msg_hub -> -1
+QEMU-TEST: write /sys/kernel/xtc_msg_hub/msg_switch -> hello xtc_msg_switch = 1 !
+ok 0x0000000000000004
+QEMU-TEST: read /sys/kernel/xtc_msg_hub/msg_switch -> msg hub switch state: 1
+QEMU-TEST: write /sys/kernel/xtc_msg_hub/msg_switch -> hello xtc_msg_switch = 0 !
+ok 0x0000000000000003
+QEMU-TEST: read /sys/kernel/xtc_msg_hub/msg_switch -> msg hub switch state: 0
+QEMU-TEST: netlink socket(23) -> 0x0000000000000003
+QEMU-TEST: netlink bind -> 0x0000000000000000
+xtc_msg_hub receive message (pid:1):hello
+QEMU-TEST: netlink handshake send -> 0x0000000000000015
+QEMU-TEST: netlink handshake ack -> PASS n=0x0000000000000014
+QEMU-TEST: read /sys/kernel/xtc_msg_hub/msg_hub -> 1
+QEMU-TEST: write /sys/kernel/xtc_msg_hub/msg_hub -> ok 0x0000000000000124
+QEMU-TEST: netlink msg_hub forward -> PASS n=0x0000000000000134
+QEMU-TEST: read /proc/xtchall -> 0
+QEMU-TEST: open /dev/btpower -> 0x0000000000000003
+bt_power xtc-bt-power: BT_CMD_PWR_CTRL pwr_cntrl:1
+bt_power xtc-bt-power: BT_CMD_PWR_CTRL pwr_cntrl:1
+QEMU-TEST: ioctl BT_CMD_PWR_CTRL(1) -> 0x0000000000000000
+QEMU-TEST: ioctl invalid -> 0x00000000ffffffea
+bt_power xtc-bt-power: BT_CMD_PWR_CTRL pwr_cntrl:0
+bt_power xtc-bt-power: BT_CMD_PWR_CTRL pwr_cntrl:0
+QEMU-TEST: ioctl BT_CMD_PWR_CTRL(0) -> 0x0000000000000000
+QEMU-TEST: read /proc/bluetooth/sleep/lpm -> lpm driver is off
+QEMU-TEST: write /proc/bluetooth/sleep/proto -> brcm_lpm xtc-bt-lpm: bt lpm is enabled
+ok 0x0000000000000002
+QEMU-TEST: read /proc/bluetooth/sleep/proto -> lpm driver is on
+QEMU-TEST: read /proc/bluetooth/sleep/hostwake -> 0
+QEMU-TEST: read /proc/bluetooth/sleep/asleep -> 1
+QEMU-TEST: write /proc/bluetooth/sleep/btwake -> ok 0x0000000000000002
+QEMU-TEST: write /proc/bluetooth/sleep/lpm -> brcm_lpm xtc-bt-lpm: bt lpm is disabled
+ok 0x0000000000000002
+QEMU-TEST: read /proc/bluetooth/sleep/lpm -> lpm driver is off
+QEMU-TEST: read /sys/bus/platform/devices/xtc-vibrator/play -> 0
+QEMU-TEST: write /sys/kernel/debug/xtc_vibrator/enable -> ok 0x0000000000000003
+QEMU-TEST: write /sys/bus/platform/devices/xtc-vibrator/play -> ok 0x0000000000000003
+QEMU-TEST: read /sys/bus/platform/devices/xtc-vibrator/play -> 25
+QEMU-TEST: read /sys/bus/platform/devices/xtc-vibrator/xtc_vib -> 
+QEMU-TEST: write /sys/bus/platform/devices/xtc-vibrator/xtc_vib -> ok 0x0000000000000003
+QEMU-TEST: open /dev/input/event0 -> 0x0000000000000003
+QEMU-TEST: ioctl EVIOCSFF -> 0x0000000000000000 id=0x0000000000000000
+QEMU-TEST: write EV_FF play -> 0x0000000000000010
+QEMU-TEST: ioctl EVIOCRMFF -> 0x0000000000000000
+QEMU-TEST: open /dev/sensors -> 0x0000000000000003
+QEMU-TEST: ioctl DSPS_READ_SLOW_TIMER -> 0x0000000000000000 tick=0x000000000004446e
+QEMU-TEST: open /sys/kernel/boot_slpi/boot -> 0x0000000000000003
+
+=== XTC_CLEAN_QEMU_TEST_DONE ===
+Flash device refused suspend due to active operation (state 20)
+Flash device refused suspend due to active operation (state 20)
+reboot: Power down

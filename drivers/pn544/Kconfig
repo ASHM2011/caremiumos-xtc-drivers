@@ -1,0 +1,9 @@
+config XTC_NFC_PN544
+	tristate "NXP PN553/PN544 NFC (I2C) with legacy XTC bindings"
+	depends on I2C
+	help
+	  Clean port of the public NXP PN553/PN8xT I2C NFC driver
+	  (NXPNFCProject/NXPNFC_I2CDriver, GPL-2.0) with the legacy XTC
+	  ND01 device-tree properties nxp,pn544-irq, -ven, -fw-dwnld,
+	  -ese-pwr and the /dev/pn553 ioctl ABI (PN544_SET_PWR,
+	  P61 eSE power/wired-access state machine, secure timer).

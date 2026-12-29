@@ -1,0 +1,19 @@
+# Kernel module build artifacts
+*.o
+*.ko
+*.mod
+*.mod.c
+*.mod.o
+*.cmd
+.*.cmd
+.tmp_versions/
+Module.symvers
+modules.order
+
+# Prebuilt modules are part of this repository
+!prebuilt/**/*.ko
+
+# Device tree / QEMU temporary artifacts
+*.dtb
+*.dtbo
+qemu/initramfs.cpio.gz

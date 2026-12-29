@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * QEMU arm "virt" overlay for probing the clean BBD/BCM4775 GPS driver.
+ * PL061 (phandle 0x8004) is shared between a 3-wire spi-gpio bus and the
+ * four BCM4775 control GPIOs:
+ *   line 0: SPI SCK, line 1: SPI MOSI/MISO, line 2: SPI CS
+ *   line 3: ssp-host-req, line 4: ssp-mcu-req, line 5: ssp-mcu-resp
+ *   line 6: gps-nstandby, line 7: ap-status
+ *
+ * Both modern (sck-gpios/mosi-gpios/num-cs) and 4.9-era
+ * (gpio-sck/gpio-mosi/num-chipselects) spi-gpio bindings are provided.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+			spi-gpio {
+				compatible = "spi-gpio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+				sck-gpios = <0x8004 0 0>;
+				mosi-gpios = <0x8004 1 0>;
+				gpio-sck = <0x8004 0 0>;
+				gpio-mosi = <0x8004 1 0>;
+				cs-gpios = <0x8004 2 0>;
+				num-cs = <1>;
+				num-chipselects = <1>;
+				status = "okay";
+
+				bcm4775@0 {
+					compatible = "ssp,bcm4775";
+					reg = <0>;
+					spi-max-frequency = <23400000>;
+					spi-cpol;
+					spi-cpha;
+					ssp-host-req = <0x8004 3 0>;
+					ssp-mcu-req = <0x8004 4 0>;
+					ssp-mcu-resp = <0x8004 5 0>;
+					gps-nstandby = <0x8004 6 0>;
+					ap-status = <0x8004 7 0>;
+					ssp-skip-sanity;
+				};
+			};
+
+			xtc-ssc-sensors {
+				compatible = "qcom,msm-ssc-sensors";
+				status = "okay";
+			};
+		};
+	};
+};

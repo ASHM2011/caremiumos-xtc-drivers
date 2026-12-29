@@ -1,0 +1,9 @@
+config XTC_BBDPL
+	tristate "Broadcom BBD/BCM4775 GPS SPI driver (clean Pixel GPL port)"
+	depends on SPI && OF && GPIOLIB
+	help
+	  Clean port of Broadcom's GPL-2.0 BBD (Broadcom Bridge Driver) and
+	  BCM4775 SPI/SSI transport published in the Pixel 6 kernel tree.
+	  Supports both upstream *-gpios properties and the legacy XTC ND01
+	  bindings (ssp-host-req, ssp-mcu-req, ssp-mcu-resp, gps-nstandby,
+	  ap-status) for compatible "ssp,bcm4775".

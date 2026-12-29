@@ -1,0 +1,8 @@
+config SND_SOC_AW88261_CLEAN
+	tristate "Awinic AW88261 Smart PA codec (clean 5.4 backport)"
+	depends on I2C && SND_SOC
+	select REGMAP_I2C
+	select GPIOLIB
+	help
+	  Clean backport of the mainline AW88261 ASoC driver to Linux 5.4,
+	  with the legacy XTC compatible "awinic,aw882xx_smartpa" added.

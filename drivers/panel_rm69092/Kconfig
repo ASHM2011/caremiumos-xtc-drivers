@@ -1,0 +1,5 @@
+config XTC_PANEL_RM69092
+	tristate "Tianma RM69092 panel command table"
+	help
+	  Provides the ND01 Tianma RM69092 DSI command sequences as a shared,
+	  DT-derived table for a future DRM panel driver. No hardware access.

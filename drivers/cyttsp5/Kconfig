@@ -1,0 +1,6 @@
+config XTC_CYTTSP5
+	tristate "Cypress TrueTouch Gen5 (cyttsp5) touchscreen"
+	depends on I2C && OF && INPUT && TOUCHSCREEN
+	help
+	  Device-tree based cyttsp5 touchscreen driver, backported from mainline
+	  to Linux 5.4 and extended with the XTC legacy compatible string.

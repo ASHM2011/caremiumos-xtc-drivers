@@ -1,0 +1,6 @@
+config XTC_MISC
+	tristate "XTC misc class helpers"
+	help
+	  Creates /sys/class/xtc and exports helpers to link input devices
+	  (BBD sensors and touchscreen) into that class, matching the
+	  legacy XTC ND01 user-space ABI.

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * ND01 (XiaoTianCai Z9) board fragment for the clean XTC drivers.
+ *
+ * Include this file from the board DTS after the SoC pinctrl node (label
+ * "tlmm") is defined, or merge the two nodes into the existing board DTS.
+ *
+ * GPIO numbers come from the ND01 device tree / boot logs:
+ *   vibrator pin : GPIO129 (xtc_vibrator pin = <&tlmm 0x81 0>)
+ *   hall sensor  : GPIO127 (hall_init gpio_request(0x7f); see note below)
+ *   touch BT541  : i2c_4 0x20, reset GPIO64, irq GPIO65, 319x359
+ *
+ * NOTE: on the vendor firmware GPIO127 is also claimed by gpio-keys
+ * (function_1).  The vendor hall_init grabbed GPIO127 first, which explains
+ * the observed "gpio-keys: probe failed with error -16".  A clean board
+ * integration must resolve that pin ownership (for example drop function_1
+ * from gpio-keys) before enabling both.
+ */
+
+/*
+ * The existing ND01 node
+ *   soc { xtc_vibrator { compatible = "xtc_vibrator"; pin = <&tlmm 129 0>; }; };
+ * is already matched by this driver's legacy compatible/pin support, so no
+ * duplicate vibrator node is added here.  For a clean binding replace that
+ * node in the board DTS with:
+ *   compatible = "xtc,vibrator"; vibrator-gpios = <&tlmm 129 0>;
+ */
+/ {
+	xtc_hall_clean: xtc-hall {
+		compatible = "xtc,hall-sensor";
+		hall-gpios = <&tlmm 127 0>;
+		debounce-ms = <20>;
+		wakeup-source;
+	};
+};

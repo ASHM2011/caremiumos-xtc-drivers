@@ -1,0 +1,7 @@
+config XTC_MSG_HUB
+	tristate "XTC message hub sysfs driver"
+	depends on SYSFS
+	help
+	  XTC message hub sysfs driver for XTC/CaremiumOS watches.
+	  Portable device-tree based implementation; also buildable and testable
+	  under QEMU (see top-level qemu/ directory).

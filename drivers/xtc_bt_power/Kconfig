@@ -1,0 +1,6 @@
+config XTC_BT_POWER
+	tristate "XTC BCM430132 Bluetooth power sequencer"
+	depends on OF && GPIOLIB && CLKDEV_LOOKUP
+	help
+	  Clean device-tree based Bluetooth power/reset driver with the legacy
+	  /dev/btpower ioctl ABI and rfkill support.
