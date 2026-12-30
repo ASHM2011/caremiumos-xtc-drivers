@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XTC Z9 · 底层与启动流程解剖</title>
+<meta name="description" content="小天才 Z9（XTC ND01 / SDM429W）底层技术介绍：从 PBL、SBL1、LK/aboot 到 Linux 4.9 内核与 Android 8.1，以及设备树、分区、底层 C 驱动、ABI 与 GitHub 仓库导航。">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+:root{
+  --bg:#06090f;
+  --bg-soft:#0a111b;
+  --panel:rgba(14,23,36,.78);
+  --panel-solid:#0d1622;
+  --line:rgba(126,168,200,.16);
+  --line-strong:rgba(126,168,200,.28);
+  --text:#e8f0f7;
+  --muted:#8ea3b8;
+  --dim:#61788e;
+  --cyan:#59e3c1;
+  --cyan-soft:rgba(89,227,193,.12);
+  --blue:#5aa7ff;
+  --blue-soft:rgba(90,167,255,.12);
+  --amber:#ffb45c;
+  --amber-soft:rgba(255,180,92,.12);
+  --violet:#a78bfa;
+  --violet-soft:rgba(167,139,250,.12);
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  --radius:18px;
+  --maxw:1180px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{
+  margin:0;
+  color:var(--text);
+  font-family:var(--sans);
+  background:
+    radial-gradient(900px 540px at 78% -8%, rgba(89,227,193,.11), transparent 62%),
+    radial-gradient(800px 500px at 8% 18%, rgba(90,167,255,.09), transparent 60%),
+    radial-gradient(700px 500px at 55% 100%, rgba(167,139,250,.06), transparent 65%),
+    var(--bg);
+  line-height:1.7;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  background-image:
+    linear-gradient(rgba(126,168,200,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(126,168,200,.045) 1px, transparent 1px);
+  background-size:64px 64px;
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,.9), transparent 78%);
+  z-index:-1;
+}
+::selection{background:rgba(89,227,193,.28);color:#fff}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+code,.mono{font-family:var(--mono)}
+
+/* top */
+.progress{position:fixed;left:0;top:0;height:2px;width:0;z-index:80;background:linear-gradient(90deg,var(--cyan),var(--blue));box-shadow:0 0 12px rgba(89,227,193,.55)}
+.nav{position:sticky;top:0;z-index:70;backdrop-filter:blur(18px);background:rgba(6,9,15,.72);border-bottom:1px solid var(--line)}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:22px}
+.brand{display:flex;align-items:center;gap:11px;font-family:var(--mono);font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.brand-mark{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:10px;color:#04110e;background:linear-gradient(135deg,var(--cyan),#8af0d0);box-shadow:0 0 24px rgba(89,227,193,.28)}
+.brand span{font-size:12px;color:var(--muted);font-weight:400}
+.nav-links{display:flex;gap:4px;margin-left:auto;align-items:center;overflow-x:auto;scrollbar-width:none}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{padding:7px 11px;border-radius:8px;font-size:12.5px;color:var(--muted);white-space:nowrap;transition:.2s}
+.nav-links a:hover{color:var(--text);background:rgba(126,168,200,.08)}
+.nav-links a.active{color:var(--cyan);background:var(--cyan-soft)}
+.nav-github{margin-left:4px;padding:7px 12px;border:1px solid rgba(89,227,193,.3);border-radius:9px;color:var(--cyan)!important;background:var(--cyan-soft);font-family:var(--mono);font-size:11.5px!important}
+.nav-github:hover{background:rgba(89,227,193,.18)!important}
+@media (max-width:860px){.nav-github{display:none}}
+
+/* shared */
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+section{padding:82px 0;position:relative}
+.section-head{margin-bottom:34px;max-width:820px}
+.kicker{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--cyan);text-transform:uppercase;margin-bottom:12px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);opacity:.7}
+h2{font-size:clamp(25px,3.4vw,38px);line-height:1.25;margin:0 0 12px;letter-spacing:-.02em;font-weight:700}
+.section-head p{margin:0;color:var(--muted);font-size:15px;max-width:760px}
+.card{background:linear-gradient(180deg, rgba(16,28,43,.72), rgba(10,17,27,.72));border:1px solid var(--line);border-radius:var(--radius);position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent)}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;font-family:var(--mono);color:var(--muted);background:rgba(255,255,255,.02);white-space:nowrap}
+.tag.cyan{color:var(--cyan);border-color:rgba(89,227,193,.28);background:var(--cyan-soft)}
+.tag.blue{color:var(--blue);border-color:rgba(90,167,255,.28);background:var(--blue-soft)}
+.tag.amber{color:var(--amber);border-color:rgba(255,180,92,.28);background:var(--amber-soft)}
+.tag.violet{color:var(--violet);border-color:rgba(167,139,250,.28);background:var(--violet-soft)}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .65s ease, transform .65s cubic-bezier(.22,.8,.25,1)}
+html.js .reveal.in{opacity:1;transform:none}
+
+/* hero */
+.hero{padding:74px 0 72px;min-height:calc(100vh - 59px);display:flex;align-items:center}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:48px;align-items:center;width:100%}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;padding:5px 12px;border:1px solid rgba(89,227,193,.26);border-radius:999px;background:rgba(89,227,193,.06);color:var(--cyan);font-family:var(--mono);font-size:11px;letter-spacing:.08em;margin-bottom:22px}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+h1{font-size:clamp(42px,6.7vw,78px);line-height:1.06;margin:0 0 22px;letter-spacing:-.045em;font-weight:800}
+h1 .grad{background:linear-gradient(110deg,var(--cyan) 8%,#8ad8ff 52%,var(--blue) 96%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{font-size:16px;color:var(--muted);max-width:620px;margin:0 0 24px}
+.hero-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:30px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:11px;font-size:13.5px;font-weight:600;border:1px solid var(--line-strong);transition:.2s;cursor:pointer;background:transparent}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),#7cead0);border-color:transparent;color:#041310;box-shadow:0 10px 32px rgba(89,227,193,.2)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(89,227,193,.28)}
+.btn-ghost:hover{background:rgba(126,168,200,.08);border-color:rgba(126,168,200,.42)}
+.hero-meta{display:flex;gap:24px;flex-wrap:wrap;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+.hero-meta b{display:block;color:var(--text);font-family:var(--mono);font-size:14px;font-weight:500;margin-bottom:2px}
+.hero-visual{position:relative}
+.terminal{background:linear-gradient(180deg, rgba(13,23,37,.96), rgba(7,13,22,.96));border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(89,227,193,.05) inset;overflow:hidden;transform:perspective(1200px) rotateY(-4deg) rotateX(2deg)}
+.term-bar{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.018)}
+.dot{width:9px;height:9px;border-radius:50%;background:#2b3a4c}
+.dot.r{background:#ff6b6b;opacity:.75}.dot.y{background:#ffc857;opacity:.75}.dot.g{background:#43d9a3;opacity:.75}
+.term-title{margin-left:6px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.term-body{padding:20px 18px 22px;font-family:var(--mono);font-size:12px;line-height:1.9;overflow:hidden}
+.term-line{display:flex;gap:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:lineIn .5s both}
+.term-line:nth-child(1){animation-delay:.15s}.term-line:nth-child(2){animation-delay:.4s}.term-line:nth-child(3){animation-delay:.65s}.term-line:nth-child(4){animation-delay:.9s}.term-line:nth-child(5){animation-delay:1.15s}.term-line:nth-child(6){animation-delay:1.4s}.term-line:nth-child(7){animation-delay:1.65s}.term-line:nth-child(8){animation-delay:1.9s}
+@keyframes lineIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.term-line .t{color:var(--dim);flex:none}
+.term-line .ok{color:var(--cyan)}
+.term-line .warn{color:var(--amber)}
+.term-line .info{color:var(--blue)}
+.term-line .txt{color:#b9c9d9}
+.cursor{display:inline-block;width:7px;height:13px;background:var(--cyan);vertical-align:-2px;margin-left:3px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.float-chip{position:absolute;padding:8px 11px;border-radius:10px;background:rgba(10,19,31,.92);border:1px solid var(--line-strong);font-family:var(--mono);font-size:10.5px;color:var(--muted);backdrop-filter:blur(10px);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.float-chip b{color:var(--cyan);font-weight:500}
+.chip-a{right:-8px;top:-18px}.chip-b{left:-16px;bottom:34px}.chip-c{right:26px;bottom:-18px}
+.hero-glow{position:absolute;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle, rgba(89,227,193,.14), transparent 68%);filter:blur(8px);right:-70px;top:-90px;z-index:-1}
+
+/* overview */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+.stat{padding:20px;border-radius:15px;background:var(--panel);border:1px solid var(--line)}
+.stat .num{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--cyan);line-height:1.2}
+.stat .num small{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px}
+.stat .lbl{font-size:12px;color:var(--muted);margin-top:5px}
+.stack{display:grid;gap:10px}
+.layer{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;padding:18px 20px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(90deg, rgba(15,27,43,.85), rgba(11,18,29,.7));position:relative;overflow:hidden}
+.layer::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--cyan));opacity:.75}
+.layer .name{font-family:var(--mono);font-size:12px;color:var(--text);font-weight:600;letter-spacing:.03em}
+.layer .name small{display:block;font-family:var(--sans);font-size:11px;color:var(--dim);font-weight:400;margin-top:3px}
+.layer .desc{font-size:13px;color:var(--muted)}
+.layer .desc b{color:var(--text);font-weight:500}
+.layer.hw{--accent:var(--amber)}.layer.boot{--accent:var(--violet)}.layer.kern{--accent:var(--cyan)}.layer.hal{--accent:var(--blue)}.layer.app{--accent:#76d8ff}
+
+/* boot */
+.boot-layout{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:22px;align-items:start}
+.boot-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;position:relative}
+.boot-steps::before{content:"";position:absolute;left:24px;top:20px;bottom:20px;width:1px;background:linear-gradient(to bottom, var(--cyan), var(--violet), transparent)}
+.step-btn{width:100%;display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:center;text-align:left;padding:12px 14px;border-radius:13px;border:1px solid transparent;background:transparent;cursor:pointer;transition:.2s;position:relative}
+.step-btn:hover{background:rgba(126,168,200,.05)}
+.step-btn.active{background:linear-gradient(90deg, rgba(89,227,193,.11), rgba(89,227,193,.02));border-color:rgba(89,227,193,.28)}
+.step-idx{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--panel-solid);border:1px solid var(--line);z-index:1;transition:.2s}
+.step-btn.active .step-idx{color:#041310;background:linear-gradient(135deg,var(--cyan),#8af0d0);border-color:transparent;box-shadow:0 0 22px rgba(89,227,193,.25)}
+.step-name{font-size:13.5px;font-weight:600;display:block}
+.step-sub{font-size:11.5px;color:var(--dim);font-family:var(--mono);margin-top:2px;display:block}
+.boot-detail{padding:24px;min-height:430px}
+.boot-detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:10px}
+.boot-detail h3{margin:0;font-size:22px;letter-spacing:-.01em}
+.boot-detail .phase{font-family:var(--mono);font-size:11px;color:var(--cyan);padding:4px 10px;border:1px solid rgba(89,227,193,.25);border-radius:999px;background:var(--cyan-soft);white-space:nowrap}
+.boot-detail p{color:var(--muted);font-size:14px;margin:10px 0 18px}
+.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0}
+.detail-box{padding:12px 14px;border-radius:11px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
+.detail-box .k{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;display:block;margin-bottom:4px}
+.detail-box .v{font-size:12.5px;color:var(--text)}
+.evidence-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.note{margin-top:16px;padding:12px 14px;border-left:2px solid var(--amber);background:rgba(255,180,92,.06);border-radius:0 10px 10px 0;font-size:12.5px;color:#d8c3a4}
+
+/* partitions */
+.part-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.part-group{padding:20px}
+.part-group h3{margin:0 0 14px;font-size:14px;display:flex;align-items:center;gap:8px}
+.part-group h3 i{width:8px;height:8px;border-radius:50%;background:var(--dot,var(--cyan));box-shadow:0 0 10px var(--dot,var(--cyan))}
+.part-list{display:grid;gap:7px}
+.part-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed rgba(126,168,200,.12);font-size:12.5px}
+.part-row:last-child{border-bottom:none}
+.part-row .pname{font-family:var(--mono);color:var(--text)}
+.part-row .psize{font-family:var(--mono);color:var(--dim);font-size:11.5px;white-space:nowrap}
+.part-row .prole{color:var(--dim);font-size:10.5px;margin-left:6px}
+.part-foot{margin-top:14px;font-size:12px;color:var(--dim)}
+.part-note{margin-top:12px;padding:12px 16px;border:1px dashed var(--line-strong);border-radius:12px;color:var(--muted);font-size:12.5px}
+.part-note b{color:var(--amber);font-weight:500}
+
+/* hardware */
+.hw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:14px}
+.hw-card{padding:20px;transition:.25s}
+.hw-card:hover{transform:translateY(-3px);border-color:var(--line-strong);box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.hw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.hw-title{font-size:15px;font-weight:600}
+.hw-bus{font-family:var(--mono);font-size:10px;color:var(--cyan);padding:3px 8px;border-radius:6px;background:var(--cyan-soft);border:1px solid rgba(89,227,193,.2);white-space:nowrap}
+.hw-specs{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.hw-specs li{display:flex;gap:8px;font-size:12.5px;color:var(--muted)}
+.hw-specs li::before{content:"›";color:var(--dim);font-family:var(--mono)}
+.hw-specs b{color:var(--text);font-weight:500}
+
+/* drivers */
+.filter-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.filter-btn{padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:12.5px;color:var(--muted);cursor:pointer;transition:.2s}
+.filter-btn:hover{color:var(--text);border-color:var(--line-strong)}
+.filter-btn.active{color:#041310;background:linear-gradient(135deg,var(--cyan),#84ebd3);border-color:transparent;font-weight:600}
+.driver-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.driver-card{padding:18px;display:flex;flex-direction:column;gap:10px;transition:.25s}
+.driver-card:hover{transform:translateY(-3px);border-color:var(--line-strong)}
+.driver-top{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+.driver-name{font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--text)}
+.driver-module{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:2px}
+.driver-cat{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;padding:3px 7px;border-radius:5px;white-space:nowrap;background:rgba(255,255,255,.04);color:var(--muted);border:1px solid var(--line)}
+.driver-desc{font-size:12.5px;color:var(--muted);line-height:1.65;margin:0}
+.driver-abis{display:flex;flex-wrap:wrap;gap:5px}
+.abi-chip{font-family:var(--mono);font-size:10px;color:#b8d6e8;padding:3px 7px;border-radius:6px;background:rgba(90,167,255,.07);border:1px solid rgba(90,167,255,.15);word-break:break-word}
+.driver-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+.status-dot{display:inline-flex;align-items:center;gap:5px}
+.status-dot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 7px rgba(89,227,193,.6)}
+.is-hidden{display:none!important}
+.code-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;margin-top:22px}
+.code-card{padding:0;overflow:hidden}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+.code-head b{color:var(--muted);font-weight:500}
+pre{margin:0;padding:16px 18px;overflow-x:auto;font-family:var(--mono);font-size:11.5px;line-height:1.8;color:#c2d4e4;background:rgba(3,7,12,.35);tab-size:4}
+pre .c{color:#5d7489}pre .k{color:var(--violet)}pre .t{color:var(--cyan)}pre .s{color:var(--amber)}pre .n{color:var(--blue)}
+
+/* abi */
+.abi-table-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12.5px;vertical-align:top}
+th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--dim);font-weight:500;background:rgba(255,255,255,.02);text-transform:uppercase}
+tr:last-child td{border-bottom:none}
+td:first-child{font-family:var(--mono);color:var(--cyan);white-space:normal;word-break:break-word}
+td:nth-child(2){font-family:var(--mono);color:var(--muted);white-space:nowrap}
+td:last-child{color:var(--muted)}
+.abi-note{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+
+/* verify + repo */
+.method-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:26px}
+.method{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);position:relative}
+.method .m-num{font-family:var(--mono);font-size:10px;color:var(--cyan);letter-spacing:.1em;margin-bottom:9px}
+.method h3{margin:0 0 6px;font-size:13px}
+.method p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.65}
+.verify-band{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+.v-stat{padding:18px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg, rgba(16,28,43,.75), rgba(10,17,27,.75))}
+.v-stat .v{font-family:var(--mono);font-size:24px;color:var(--cyan);line-height:1.2}
+.v-stat .l{font-size:11.5px;color:var(--muted);margin-top:4px}
+.unported{padding:20px;margin-top:16px}
+.unported h3{margin:0 0 8px;font-size:14px}
+.unported p{margin:0 0 12px;font-size:12.5px;color:var(--muted)}
+.chip-list{display:flex;flex-wrap:wrap;gap:7px}
+.chip-list span{font-family:var(--mono);font-size:10.5px;color:#c9b99d;padding:4px 9px;border-radius:7px;background:rgba(255,180,92,.06);border:1px solid rgba(255,180,92,.16)}
+.quote{margin-top:18px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--muted);font-size:12.5px}
+.quote b{color:var(--text);font-weight:500}
+
+/* repo panel */
+.repo-panel{margin-top:22px;padding:24px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px;align-items:center}
+.repo-panel h3{margin:0 0 8px;font-size:17px}
+.repo-panel p{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+.repo-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 17px;border-radius:11px;background:linear-gradient(135deg,var(--cyan),#7cead0);color:#041310;font-weight:700;font-size:13px;box-shadow:0 10px 28px rgba(89,227,193,.18);transition:.2s}
+.repo-btn:hover{transform:translateY(-2px)}
+.tree{font-family:var(--mono);font-size:11px;line-height:1.9;color:var(--muted);background:rgba(3,7,12,.35);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;white-space:pre}
+.tree b{color:var(--cyan);font-weight:500}
+.tree span{color:var(--dim)}
+
+/* footer */
+footer{padding:36px 0 46px;border-top:1px solid var(--line);margin-top:30px}
+.foot-inner{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--dim)}
+.foot-brand{font-family:var(--mono);color:var(--muted)}
+.foot-links{display:flex;gap:16px;flex-wrap:wrap}
+.foot-links a:hover{color:var(--cyan)}
+
+/* responsive */
+@media (max-width: 980px){
+  .hero-grid{grid-template-columns:1fr;gap:36px}
+  .terminal{transform:none}
+  .chip-a{right:6px;top:-14px}.chip-b{left:6px;bottom:-14px}.chip-c{display:none}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .part-groups{grid-template-columns:1fr}
+  .boot-layout{grid-template-columns:1fr}
+  .boot-steps{flex-direction:row;overflow-x:auto;padding-bottom:6px}
+  .boot-steps::before{display:none}
+  .step-btn{min-width:220px}
+  .driver-grid{grid-template-columns:repeat(2,1fr)}
+  .code-grid{grid-template-columns:1fr}
+  .method-grid{grid-template-columns:repeat(2,1fr)}
+  .verify-band{grid-template-columns:repeat(2,1fr)}
+  .repo-panel{grid-template-columns:1fr}
+}
+@media (max-width: 640px){
+  section{padding:62px 0}
+  .wrap{padding:0 18px}
+  .nav-inner{padding:12px 18px;gap:12px}
+  .brand span{display:none}
+  .hero{padding:52px 0 56px;min-height:auto}
+  .stats{grid-template-columns:1fr 1fr}
+  .driver-grid{grid-template-columns:1fr}
+  .method-grid{grid-template-columns:1fr}
+  .detail-grid{grid-template-columns:1fr}
+  .layer{grid-template-columns:1fr;gap:5px}
+  .hero-meta{gap:16px}
+  .boot-detail,.repo-panel{padding:18px}
+  .driver-card{padding:16px}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  html.js .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="回到顶部">
+      <span class="brand-mark">XTC</span>
+      <span>LOW-LEVEL</span>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#overview">概览</a>
+      <a href="#boot">启动链</a>
+      <a href="#partitions">分区</a>
+      <a href="#hardware">硬件</a>
+      <a href="#drivers">底层 C</a>
+      <a href="#abi">ABI</a>
+      <a href="#verify">验证</a>
+      <a class="nav-github" href="https://github.com/ASHM2011/caremiumos-xtc-drivers" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow"><i></i>XTC ND01 · REVERSE ENGINEERING FIELD GUIDE</div>
+        <h1>小天才 Z9 的<br><span class="grad">底层解剖</span></h1>
+        <p class="hero-sub">从按下电源键的第一条指令，到 Android 桌面出现；从设备树里的一个 GPIO，到 15 个 Linux 内核驱动。这里是一份基于实机 dump 与代码证据整理的低层运行手记，全部驱动源码与验证资料已公开在 GitHub。</p>
+        <div class="hero-badges">
+          <span class="tag cyan">SDM429W · msm8937</span>
+          <span class="tag blue">Linux 4.9.193-perf</span>
+          <span class="tag amber">Android 8.1.0 / API 27</span>
+          <span class="tag violet">ARMv7 · 4×Cortex-A53</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/ASHM2011/caremiumos-xtc-drivers" target="_blank" rel="noopener">查看 GitHub 仓库 ↗</a>
+          <a class="btn btn-ghost" href="#boot">进入启动链 <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-meta">
+          <div><b>926720K</b>启动日志可见内存</div>
+          <div><b>JUBMP8 · 29.3 GiB</b>eMMC 可用容量</div>
+          <div><b>56 个</b>eMMC 分区</div>
+          <div><b>15 个</b>已移植驱动模块</div>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="hero-glow"></div>
+        <div class="terminal" aria-label="启动日志示意终端">
+          <div class="term-bar">
+            <i class="dot r"></i><i class="dot y"></i><i class="dot g"></i>
+            <span class="term-title">xtc-nd01 / boot.log</span>
+          </div>
+          <div class="term-body">
+            <div class="term-line"><span class="t">[PBL ]</span><span class="txt">power-on reset · boot media = eMMC</span></div>
+            <div class="term-line"><span class="t">[SBL1]</span><span class="txt">DDR / clocks / pmic init · load tz + rpm</span></div>
+            <div class="term-line"><span class="t">[LK  ]</span><span class="ok">✓</span><span class="txt">aboot: verify vbmeta · load boot.img</span></div>
+            <div class="term-line"><span class="t">[LK  ]</span><span class="txt">dtb_idx=21 · dtbo_idx=11 · panel=rm69092</span></div>
+            <div class="term-line"><span class="t">[KERN]</span><span class="info">Linux 4.9.193-perf</span><span class="txt">#1 SMP PREEMPT</span></div>
+            <div class="term-line"><span class="t">[INIT]</span><span class="txt">first stage → property_service → selinux</span></div>
+            <div class="term-line"><span class="t">[AND ]</span><span class="txt">zygote32 → SystemServer → SurfaceFlinger</span></div>
+            <div class="term-line"><span class="t">[ABI ]</span><span class="ok">ready</span><span class="txt">/sys/class/xtc · /sys/kernel/xtc_msg_hub</span><span class="cursor"></span></div>
+          </div>
+        </div>
+        <div class="float-chip chip-a">pm660 <b>SPMI</b> @0x200f000</div>
+        <div class="float-chip chip-b">rm69092 <b>DSI</b> 320×360</div>
+        <div class="float-chip chip-c">bcm4775 <b>SPI1</b> 24 MHz</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OVERVIEW -->
+  <section id="overview">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">01 · Overview</div>
+        <h2>一台手表的完整软件栈</h2>
+        <p>XTC Z9（代号 ND01）运行在 Qualcomm SDM429W 平台上。它既有标准 Android 8.1 的启动框架，也叠加了大量小天才自定义的传感器、消息中心、电源、触摸与显示适配层。</p>
+      </div>
+
+      <div class="stats reveal">
+        <div class="stat"><div class="num">4×<small>Cortex-A53</small></div><div class="lbl">ARMv7 · 32-bit · 4 核</div></div>
+        <div class="stat"><div class="num">926720<small>K</small></div><div class="lbl">内核日志报告的总内存</div></div>
+        <div class="stat"><div class="num">29.3<small>GiB</small></div><div class="lbl">JUBMP8 eMMC 可用空间</div></div>
+        <div class="stat"><div class="num">8.1.0<small>API 27</small></div><div class="lbl">Android 版本 · security patch 2019-08</div></div>
+      </div>
+
+      <div class="stack reveal">
+        <div class="layer app">
+          <div class="name">Android App<small>用户应用与系统应用</small></div>
+          <div class="desc"><b>桌面、表盘、通话、健康、设置</b>等上层应用；通过标准 Android API 以及厂商自定义的系统服务访问硬件。</div>
+        </div>
+        <div class="layer hal">
+          <div class="name">Framework &amp; HAL<small>Android 系统服务</small></div>
+          <div class="desc"><b>zygote32 → SystemServer → SurfaceFlinger</b>；NFC、蓝牙、相机、Wi-Fi、音频、传感器、电源等 HAL 服务由 init 拉起。</div>
+        </div>
+        <div class="layer kern">
+          <div class="name">Linux Kernel<small>4.9.193-perf · ARM</small></div>
+          <div class="desc"><b>15 个 clean / GPL 驱动</b>在此运行：设备树 probe、I²C / SPI / ASoC / Input / sysfs / procfs / Netlink / remoteproc。</div>
+        </div>
+        <div class="layer boot">
+          <div class="name">Boot Firmware<small>PBL · SBL1 · LK/aboot</small></div>
+          <div class="desc">上电后依次初始化 DDR、安全环境、电源管理，校验并加载 <b>boot.img</b>，把设备树与 <span class="mono">androidboot.*</span> 参数交给内核。</div>
+        </div>
+        <div class="layer hw">
+          <div class="name">Hardware<small>SDM429W + PM660 + 外设</small></div>
+          <div class="desc">SoC、PMIC、eMMC、DSI 面板、触摸、音频 Smart PA、BCM4775 GPS/传感器、Wi-Fi/BT、NFC、振动与霍尔。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOOT -->
+  <section id="boot">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">02 · Boot Chain</div>
+        <h2>从电源键到桌面：7 个阶段</h2>
+        <p>点击左侧任一阶段查看它做什么、落在哪个分区，以及我们用来确认它的实机证据。启动链的早期阶段来自分区 ELF 与 Android bootimg 结构，内核之后的阶段来自 kdmesg 与 init.rc 解析日志。</p>
+      </div>
+
+      <div class="boot-layout reveal">
+        <ol class="boot-steps" role="tablist" aria-label="启动阶段列表">
+          <li><button class="step-btn active" role="tab" aria-selected="true" data-step="0"><span class="step-idx">01</span><span><span class="step-name">PBL</span><span class="step-sub">power-on · ROM boot</span></span></button></li>
+          <li><button class="step-btn" role="tab" aria-selected="false" data-step="1"><span class="step-idx">02</span><span><span class="step-name">SBL1</span><span class="step-sub">ddr · tz · rpm</span></span></button></li>
+          <li><button class="step-btn" role="tab" aria-selected="false" data-step="2"><span class="step-idx">03</span><span><span class="step-name">LK / aboot</span><span class="step-sub">kernel · dtb · cmdline</span></span></button></li>
+          <li><button class="step-btn" role="tab" aria-selected="false" data-step="3"><span class="step-idx">04</span><span><span class="step-name">Linux Kernel</span><span class="step-sub">4.9.193-perf</span></span></button></li>
+          <li><button class="step-btn" role="tab" aria-selected="false" data-step="4"><span class="step-idx">05</span><span><span class="step-name">Android init</span><span class="step-sub">first / second stage</span></span></button></li>
+          <li><button class="step-btn" role="tab" aria-selected="false" data-step="5"><span class="step-idx">06</span><span><span class="step-name">Native &amp; HAL</span><span class="step-sub">services · hidl</span></span></button></li>
+          <li><button class="step-btn" role="tab" aria-selected="false" data-step="6"><span class="step-idx">07</span><span><span class="step-name">Framework &amp; UI</span><span class="step-sub">zygote · system_server</span></span></button></li>
+        </ol>
+
+        <div class="boot-detail card" id="bootDetail" role="tabpanel" aria-live="polite">
+          <div class="boot-detail-top">
+            <h3>PBL · 上电与 ROM 引导</h3>
+            <span class="phase">BOOTROM</span>
+          </div>
+          <p>SoC 内置 Boot ROM 在复位后首先执行。它根据启动引脚与熔丝配置选择启动介质，从 eMMC 的 <code>sbl1</code> 分区读取第一阶段引导镜像并移交控制权。</p>
+          <div class="detail-grid">
+            <div class="detail-box"><span class="k">所在位置</span><span class="v">SoC 内部 Boot ROM → eMMC <code>sbl1</code></span></div>
+            <div class="detail-box"><span class="k">关键动作</span><span class="v">复位、启动介质选择、加载 SBL1</span></div>
+            <div class="detail-box"><span class="k">镜像特征</span><span class="v"><code>sbl1.img</code> 为 32-bit ARM ELF</span></div>
+            <div class="detail-box"><span class="k">下一阶段</span><span class="v">SBL1 接管 DDR 与安全环境初始化</span></div>
+          </div>
+          <div class="evidence-list">
+            <span class="tag cyan">sbl1.img</span>
+            <span class="tag cyan">ELF 32-bit ARM</span>
+            <span class="tag">eMMC 512K 分区</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARTITIONS -->
+  <section id="partitions">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">03 · Partitions</div>
+        <h2>56 个分区里的启动地图</h2>
+        <p>整机 dump 包含 56 个 eMMC 分区（约 3.0 GiB 原始镜像，另加部分 userdata）。启动链真正依赖的是最前面这一小组引导、安全与固件分区，而 Android 系统与厂商数据位于后半段。</p>
+      </div>
+
+      <div class="part-groups reveal">
+        <div class="part-group card">
+          <h3><i style="--dot:var(--cyan)"></i>引导与安全</h3>
+          <div class="part-list">
+            <div class="part-row"><span><span class="pname">sbl1</span><span class="prole">二级引导</span></span><span class="psize">512 KB</span></div>
+            <div class="part-row"><span><span class="pname">aboot</span><span class="prole">LK / 应用引导</span></span><span class="psize">3 MB</span></div>
+            <div class="part-row"><span><span class="pname">tz</span><span class="prole">TrustZone</span></span><span class="psize">2 MB</span></div>
+            <div class="part-row"><span><span class="pname">rpm</span><span class="prole">电源管理固件</span></span><span class="psize">512 KB</span></div>
+            <div class="part-row"><span><span class="pname">devcfg</span><span class="prole">设备配置</span></span><span class="psize">256 KB</span></div>
+            <div class="part-row"><span><span class="pname">vbmeta</span><span class="prole">AVB 元数据</span></span><span class="psize">64 KB</span></div>
+            <div class="part-row"><span><span class="pname">dtbo</span><span class="prole">设备树叠加</span></span><span class="psize">8 MB</span></div>
+            <div class="part-row"><span><span class="pname">boot</span><span class="prole">kernel + ramdisk</span></span><span class="psize">32 MB</span></div>
+            <div class="part-row"><span><span class="pname">recovery</span><span class="prole">恢复模式</span></span><span class="psize">32 MB</span></div>
+          </div>
+        </div>
+
+        <div class="part-group card">
+          <h3><i style="--dot:var(--blue)"></i>系统与厂商数据</h3>
+          <div class="part-list">
+            <div class="part-row"><span><span class="pname">system</span><span class="prole">Android 系统</span></span><span class="psize">1.7 GB</span></div>
+            <div class="part-row"><span><span class="pname">vendor</span><span class="prole">HAL / 厂商库</span></span><span class="psize">500 MB</span></div>
+            <div class="part-row"><span><span class="pname">xtcdata</span><span class="prole">小天才数据</span></span><span class="psize">300 MB</span></div>
+            <div class="part-row"><span><span class="pname">cache</span><span class="prole">缓存</span></span><span class="psize">256 MB</span></div>
+            <div class="part-row"><span><span class="pname">persist</span><span class="prole">校准 / 持久化</span></span><span class="psize">32 MB</span></div>
+            <div class="part-row"><span><span class="pname">userdata</span><span class="prole">用户数据</span></span><span class="psize">25.9 GiB</span></div>
+          </div>
+          <div class="part-foot">system + vendor + xtcdata 合计约 2.5 GB，是逆向与移植最常翻看的三块。</div>
+        </div>
+
+        <div class="part-group card">
+          <h3><i style="--dot:var(--amber)"></i>基带、DSP 与显示</h3>
+          <div class="part-list">
+            <div class="part-row"><span><span class="pname">modem</span><span class="prole">基带固件</span></span><span class="psize">84 MB</span></div>
+            <div class="part-row"><span><span class="pname">dsp</span><span class="prole">ADSP / 音频 DSP</span></span><span class="psize">16 MB</span></div>
+            <div class="part-row"><span><span class="pname">mcfg</span><span class="prole">基带配置</span></span><span class="psize">4 MB</span></div>
+            <div class="part-row"><span><span class="pname">splash</span><span class="prole">开机动画</span></span><span class="psize">5.5 MB</span></div>
+            <div class="part-row"><span><span class="pname">bootlog</span><span class="prole">启动日志区</span></span><span class="psize">2 MB</span></div>
+            <div class="part-row"><span><span class="pname">kdmesg</span><span class="prole">上次内核日志</span></span><span class="psize">2 MB</span></div>
+            <div class="part-row"><span><span class="pname">misc</span><span class="prole">启动模式标志</span></span><span class="psize">1 MB</span></div>
+          </div>
+          <div class="part-foot">保留内存区域中还可见 modem、adsp、wcnss、bootlog 等固件加载区。</div>
+        </div>
+      </div>
+
+      <div class="part-note reveal"><b>镜像观察：</b> <code>boot.img</code> 是标准 Android bootimg（page size 2048，kernel + ramdisk，带 cmdline）；ramdisk 内可见 <code>/init</code>、<code>init.zygote32.rc</code>、<code>ueventd.rc</code>，以及 Magisk 的 <code>overlay.d</code> / <code>.backup/.magisk</code> 痕迹。启动 cmdline 中同时出现 <code>verifiedbootstate=orange</code>、<code>device_state=unlocked</code> 与 <code>veritymode=enforcing</code>。</div>
+    </div>
+  </section>
+
+  <!-- HARDWARE -->
+  <section id="hardware">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">04 · Hardware Map</div>
+        <h2>设备树里的硬件拓扑</h2>
+        <p>启动日志确认运行时选择 <code>dtb_idx=21</code> + <code>dtbo_idx=11</code>。下面这些总线、地址与 GPIO 来自合并后的 ND01 设备树与板级头文件，是每个驱动 probe 时真正看到的世界。</p>
+      </div>
+
+      <div class="hw-grid">
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">SoC 与 PMIC</span><span class="hw-bus">SDM429W · SPMI</span></div>
+          <ul class="hw-specs">
+            <li><b>CPU：</b>ARMv7 Cortex-A53 × 4（CPU part 0x410fd034）</li>
+            <li><b>DT 根：</b><code>qcom,sdm429w-qrd</code> / <code>qcom,sdm429w</code></li>
+            <li><b>PMIC：</b>PM660，SPMI <code>@200f000</code>；上电原因 PowerKeyPress</li>
+            <li><b>GPU：</b>KGSL 3D0 节点，频率档位 200 / 650 MHz</li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">显示面板</span><span class="hw-bus">DSI · RM69092</span></div>
+          <ul class="hw-specs">
+            <li><b>型号：</b>Tianma RM69092，320×360，60 fps，24 bpp</li>
+            <li><b>模式：</b>command mode，DSI 1 lane，RGB888</li>
+            <li><b>控制：</b>TE GPIO24 · reset GPIO60 · enable GPIO69 · avdden GPIO47</li>
+            <li><b>身份：</b>panel_id=28，DT 节点 <code>qcom,mdss_dsi_tianma_rm69092_qvga_cmd</code></li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">触摸屏</span><span class="hw-bus">I²C4 · 0x20</span></div>
+          <ul class="hw-specs">
+            <li><b>主用：</b>Zinitix BT541，地址 0x20，分辨率 319×359</li>
+            <li><b>引脚：</b>reset GPIO64 · irq GPIO65</li>
+            <li><b>备选：</b>CYTTSP5 节点在 0x24，运行时因已有触摸而跳过</li>
+            <li><b>输入名：</b><code>sec_touchscreen</code>；链接 <code>/sys/class/xtc/tp</code></li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">音频 Smart PA</span><span class="hw-bus">I²C2 · 0x34</span></div>
+          <ul class="hw-specs">
+            <li><b>实机检测：</b>Awinic AW88261（日志先读到 chipid 2113）</li>
+            <li><b>控制：</b>reset GPIO68 · irq GPIO73；RX/TX port 0x1006 / 0x1007</li>
+            <li><b>DT 候选：</b><code>tfa9896@37</code>、<code>fs19xx@35</code>、<code>tas256x@4d</code> 等</li>
+            <li><b>DAI：</b>厂商 machine driver 期望 <code>smartPA-aif</code></li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">GPS 与传感器中枢</span><span class="hw-bus">SPI1 · 24 MHz</span></div>
+          <ul class="hw-specs">
+            <li><b>芯片：</b>Broadcom BCM4775，<code>ssp,bcm4775</code>，SPI 基址 <code>0x78b5000</code></li>
+            <li><b>握手：</b>host-req GPIO44 · mcu-req 46 · mcu-resp 50 · nstandby 34 · ap-status 66</li>
+            <li><b>BBD：</b>26 个输入设备，覆盖 accel、gyro、heart_rate、spo2、pressure 等</li>
+            <li><b>通道：</b><code>/dev/bbd_*</code>、<code>/dev/MODULE_*</code>、<code>/dev/ttyBCM</code></li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">Wi-Fi 与蓝牙</span><span class="hw-bus">SDIO · UART</span></div>
+          <ul class="hw-specs">
+            <li><b>Wi-Fi：</b>BCM43013 SDIO，reg-on GPIO63 · host-wake GPIO45</li>
+            <li><b>蓝牙：</b>BCM430132 UART，reset GPIO39 · host-wake 81 · wake 74</li>
+            <li><b>LPM：</b>500 ms BlueSleep 定时器，proc 接口在 <code>/proc/bluetooth/sleep</code></li>
+            <li><b>固件：</b><code>fw_bcm43013c1_ag.bin</code>、<code>BCM43013A0_*.hcd</code></li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">NFC 与 eSE</span><span class="hw-bus">I²C8 · 0x28</span></div>
+          <ul class="hw-specs">
+            <li><b>芯片：</b>NXP PN544/PN553，地址 0x28</li>
+            <li><b>引脚：</b>irq GPIO97 · ven GPIO96 · fw-dwnld GPIO130 · ese-pwr GPIO93</li>
+            <li><b>ABI：</b><code>/dev/pn553</code>，ioctl 控制 NFCC 与 eSE 供电/访问状态</li>
+          </ul>
+        </article>
+
+        <article class="hw-card card reveal">
+          <div class="hw-head"><span class="hw-title">人机交互与存储</span><span class="hw-bus">GPIO · eMMC</span></div>
+          <ul class="hw-specs">
+            <li><b>振动：</b>GPIO129；<b>霍尔：</b>GPIO127</li>
+            <li><b>按键：</b>vol_up GPIO35 · function_1 GPIO127 · function_2 GPIO126</li>
+            <li><b>冲突：</b>GPIO127 同时被 gpio-keys 与 hall 驱动申请，日志可见 <code>gpio-keys probe -16</code></li>
+            <li><b>存储：</b>eMMC <code>JUBMP8</code>，控制器 <code>7824900.sdhci</code></li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- DRIVERS -->
+  <section id="drivers">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">05 · Low-level C</div>
+        <h2>15 个底层 C 驱动</h2>
+        <p>仓库里的驱动分成两类：从公开 GPL-2.0 上游源码移植的驱动，以及根据设备树、实机 ABI 与反编译协议重写的 clean-room 实现。它们全部支持 Linux 4.9.193 与 5.4.210，并配有独立的 Kconfig、Makefile 与 dkms.conf。</p>
+      </div>
+
+      <div class="filter-row reveal" role="group" aria-label="驱动分类筛选">
+        <button class="filter-btn active" data-filter="all">全部 15</button>
+        <button class="filter-btn" data-filter="sys">系统外设</button>
+        <button class="filter-btn" data-filter="sensor">传感器 / GPS</button>
+        <button class="filter-btn" data-filter="touch">触摸</button>
+        <button class="filter-btn" data-filter="audio">音频</button>
+        <button class="filter-btn" data-filter="misc">NFC / 显示</button>
+      </div>
+
+      <div class="driver-grid" id="driverGrid">
+        <article class="driver-card card reveal" data-cat="sys">
+          <div class="driver-top"><div><div class="driver-name">xtc_misc</div><div class="driver-module">xtc_misc.ko</div></div><span class="driver-cat">SYSTEM</span></div>
+          <p class="driver-desc">创建 <code>/sys/class/xtc</code>，导出链接辅助函数，让输入设备以 <code>/sys/class/xtc/&lt;name&gt;</code> 暴露给传感器 HAL 与触摸校准工具。</p>
+          <div class="driver-abis"><span class="abi-chip">/sys/class/xtc/*</span><span class="abi-chip">xtc_sysfslink_register_name()</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 链接 PASS</span><span>无 DT</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sys">
+          <div class="driver-top"><div><div class="driver-name">xtc_msg_hub</div><div class="driver-module">xtc_msg_hub.ko</div></div><span class="driver-cat">IPC</span></div>
+          <p class="driver-desc">小天才用户态与内核之间的消息总线：sysfs 读写 0x124 字节消息结构，Netlink 协议 23 与守护进程握手并回复 <code>"ack"</code>。</p>
+          <div class="driver-abis"><span class="abi-chip">msg_hub</span><span class="abi-chip">msg_switch</span><span class="abi-chip">Netlink 23</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS ×2</span><span>0x124 B struct</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sys">
+          <div class="driver-top"><div><div class="driver-name">xtc_vibrator</div><div class="driver-module">xtc_vibrator.ko</div></div><span class="driver-cat">INPUT</span></div>
+          <p class="driver-desc">GPIO 振动马达：注册 <code>xtc_vibrator</code> 输入力反馈设备（FF_CONSTANT），支持 sysfs <code>play</code> / <code>xtc_vib</code> 与 debugfs <code>enable</code>，用 hrtimer 定时关闭。</p>
+          <div class="driver-abis"><span class="abi-chip">FF_CONSTANT</span><span class="abi-chip">play</span><span class="abi-chip">xtc_vib</span><span class="abi-chip">GPIO129</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU FF PASS</span><span>xtc_vibrator</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sys">
+          <div class="driver-top"><div><div class="driver-name">xtc_hall</div><div class="driver-module">xtc_hall.ko</div></div><span class="driver-cat">INPUT</span></div>
+          <p class="driver-desc">霍尔传感器：监听 GPIO 边沿并消抖，更新 <code>/proc/xtchall</code>，产生 <code>0xfc</code> / <code>0xfd</code> 键码与 <code>HALL_MSG</code> uevent；无 IRQ 时自动轮询。</p>
+          <div class="driver-abis"><span class="abi-chip">/proc/xtchall</span><span class="abi-chip">HALL_MSG</span><span class="abi-chip">GPIO127 fallback</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS</span><span>hall_sensor</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sys">
+          <div class="driver-top"><div><div class="driver-name">xtc_bt_power</div><div class="driver-module">xtc_bt_power.ko</div></div><span class="driver-cat">POWER</span></div>
+          <p class="driver-desc">BCM430132 蓝牙供电与复位时序：可选 6 路稳压器与时钟，<code>/dev/btpower</code> ioctl 控制开关与芯片版本，带 rfkill 支持。</p>
+          <div class="driver-abis"><span class="abi-chip">/dev/btpower</span><span class="abi-chip">ioctl 0xbfad</span><span class="abi-chip">ioctl 0xbfae</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS</span><span>bt_power</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sys">
+          <div class="driver-top"><div><div class="driver-name">xtc_bt_lpm</div><div class="driver-module">xtc_bt_lpm.ko</div></div><span class="driver-cat">POWER</span></div>
+          <p class="driver-desc">BlueSleep 低功耗管理：host-wake 中断、bt-wake GPIO、500 ms 唤醒定时器，以及 <code>/proc/bluetooth/sleep/</code> 下的兼容接口。</p>
+          <div class="driver-abis"><span class="abi-chip">/proc/bluetooth/sleep/lpm</span><span class="abi-chip">btwake</span><span class="abi-chip">hostwake</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS</span><span>brcm_lpm</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sensor">
+          <div class="driver-top"><div><div class="driver-name">bbdpl</div><div class="driver-module">xtc_bbd.ko</div></div><span class="driver-cat">GPS / HUB</span></div>
+          <p class="driver-desc">Broadcom BBD + BCM4775 SPI 传输层与 sensorhub 多路复用：7 个 MODULE 通道、26 个传感器输入设备、/sys/bbd 厂商属性、ASIC HSI 帧解析与 CRC。</p>
+          <div class="driver-abis"><span class="abi-chip">/dev/bbd_send</span><span class="abi-chip">/dev/MODULE_GPS</span><span class="abi-chip">/sys/bbd/*</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS ×10</span><span>ssp,bcm4775</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="sensor">
+          <div class="driver-top"><div><div class="driver-name">sensors_ssc</div><div class="driver-module">sensors_ssc.ko</div></div><span class="driver-cat">REMOTEPROC</span></div>
+          <p class="driver-desc">Qualcomm sensors SSC 接口：<code>/dev/sensors</code> 的 DSPS 慢速定时器 ioctl，以及 <code>/sys/kernel/boot_slpi/{boot,ssr}</code>，用 mainline remoteproc API 启动 SLPI。</p>
+          <div class="driver-abis"><span class="abi-chip">/dev/sensors</span><span class="abi-chip">ioctl 0x80046403</span><span class="abi-chip">boot_slpi/boot</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS</span><span>sensors-ssc</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="touch">
+          <div class="driver-top"><div><div class="driver-name">zinitix_bt541</div><div class="driver-module">zinitix_bt541.ko</div></div><span class="driver-cat">TOUCH</span></div>
+          <p class="driver-desc">主力触摸驱动：输入名 <code>sec_touchscreen</code>，链接 <code>/sys/class/xtc/tp</code>，补齐厂商 sysfs 属性（short_test、camera_waterdetect、multiorder 等）与寄存器流程。</p>
+          <div class="driver-abis"><span class="abi-chip">sec_touchscreen</span><span class="abi-chip">/sys/class/xtc/tp</span><span class="abi-chip">short_test</span><span class="abi-chip">fw_ver</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 加载</span><span>i2c_4@0x20</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="touch">
+          <div class="driver-top"><div><div class="driver-name">cyttsp5</div><div class="driver-module">cyttsp5.ko</div></div><span class="driver-cat">TOUCH</span></div>
+          <p class="driver-desc">备选触摸驱动（Parade/Cypress TrueTouch Gen5）。probe 时检查 input class 中是否已有 <code>sec_touchscreen</code> 等设备，避免与 BT541 重复绑定。</p>
+          <div class="driver-abis"><span class="abi-chip">cypress,tt21000</span><span class="abi-chip">cy,cyttsp5_i2c_adapter</span><span class="abi-chip">/sys/class/xtc/tp</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 加载</span><span>i2c@0x24 (备选)</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="audio">
+          <div class="driver-top"><div><div class="driver-name">aw88261</div><div class="driver-module">snd-soc-aw88261.ko</div></div><span class="driver-cat">ASoC</span></div>
+          <p class="driver-desc">Awinic AW88261 Smart PA ASoC 驱动：同时注册 <code>aw88261-aif</code> 与厂商期望的 <code>smartPA-aif</code>；固件默认 <code>aw882xx_acf.bin</code>，兼容旧 <code>reset-gpio</code>。</p>
+          <div class="driver-abis"><span class="abi-chip">smartPA-aif</span><span class="abi-chip">aw882xx_acf.bin</span><span class="abi-chip">awinic,aw882xx_smartpa</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 加载</span><span>i2c_2@0x34</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="audio">
+          <div class="driver-top"><div><div class="driver-name">audio_nxp9874</div><div class="driver-module">snd-soc-tfa98xx.ko</div></div><span class="driver-cat">ASoC</span></div>
+          <p class="driver-desc">NXP TFA98xx 官方 GPL 源码 v6.21.0（支持 TFA9896），保留官方 LICENSE；禁用 <code>trace_printk</code> 分配以适配 4.9 / 5.4，新增 <code>nxp,tfa98xx</code> 匹配。</p>
+          <div class="driver-abis"><span class="abi-chip">nxp,tfa98xx</span><span class="abi-chip">tfa,tfa9896</span><span class="abi-chip">v6.21.0</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 加载</span><span>i2c@0x37 (候选)</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="audio">
+          <div class="driver-top"><div><div class="driver-name">tas2562</div><div class="driver-module">snd-soc-tas2562.ko</div></div><span class="driver-cat">ASoC</span></div>
+          <p class="driver-desc">TI TAS2562 / TAS2564 / TAS2110 ASoC 放大器驱动移植到 4.9 / 5.4，并兼容 ND01 设备树里的旧属性 <code>ti,reset-gpio</code>。</p>
+          <div class="driver-abis"><span class="abi-chip">ti,tas2562</span><span class="abi-chip">ti,tas2564</span><span class="abi-chip">ti,tas2110</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 加载</span><span>i2c@0x4d (候选)</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="misc">
+          <div class="driver-top"><div><div class="driver-name">pn544</div><div class="driver-module">pn544_i2c.ko</div></div><span class="driver-cat">NFC</span></div>
+          <p class="driver-desc">NXP PN553/PN544/PN548 I2C NFC 驱动：<code>/dev/pn553</code>，支持 <code>PN544_SET_PWR</code>、<code>P61_GET_PWR_STATUS</code>、eSE 电源与有线访问状态机。</p>
+          <div class="driver-abis"><span class="abi-chip">/dev/pn553</span><span class="abi-chip">PN544_SET_PWR</span><span class="abi-chip">P61_GET_PWR_STATUS</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU PASS ×2</span><span>i2c_8@0x28</span></div>
+        </article>
+
+        <article class="driver-card card reveal" data-cat="misc">
+          <div class="driver-top"><div><div class="driver-name">panel_rm69092</div><div class="driver-module">panel_rm69092.ko</div></div><span class="driver-cat">DISPLAY</span></div>
+          <p class="driver-desc">Tianma RM69092 面板命令表与 DSI 驱动：on/off、护眼、扫描码、idle、dcnode 等命令字节从 ND01 设备树原样提取，并按需注册 DRM MIPI DSI panel。</p>
+          <div class="driver-abis"><span class="abi-chip">qcom,mdss_dsi_tianma_rm69092_qvga_cmd</span><span class="abi-chip">xtc,panel-rm69092</span></div>
+          <div class="driver-foot"><span class="status-dot">QEMU 加载</span><span>320×360 · 1 lane</span></div>
+        </article>
+      </div>
+
+      <div class="code-grid reveal">
+        <div class="code-card card">
+          <div class="code-head"><b>drivers/xtc_msg_hub/src/xtc_msg_hub.c</b><span>C · 0x124 bytes</span></div>
+<pre><span class="c">/* 用户态写 msg_hub 时传递的二进制消息 */</span>
+<span class="k">struct</span> <span class="t">xtc_msg</span> {
+    <span class="k">int</span>  type;
+    <span class="k">char</span> module[<span class="n">16</span>];
+    <span class="k">char</span> submodule[<span class="n">16</span>];
+    <span class="k">char</span> payload[<span class="n">256</span>];
+} __packed;
+
+<span class="c">/* Netlink 协议 23；收到消息后回复 4 字节 "ack" */</span>
+<span class="k">static</span> <span class="k">void</span> <span class="t">xtc_msg_send_ack</span>(<span class="k">int</span> pid)
+{
+    <span class="c">/* nlmsg_new(4) + nlmsg_put(..., 4) */</span>
+    memcpy(nlmsg_data(nlh), <span class="s">"ack"</span>, <span class="n">4</span>);
+    netlink_unicast(xtc_nl_sk, skb, pid, MSG_DONTWAIT);
+}</pre>
+        </div>
+        <div class="code-card card">
+          <div class="code-head"><b>ND01 设备树 / 驱动匹配要点</b><span>DTS · evidence</span></div>
+<pre><span class="c">/* 运行时选择了 dtb_idx=21 + dtbo_idx=11 */</span>
+<span class="c">/* 触摸：i2c_4，地址 0x20 */</span>
+bt541_ts_device@20 {
+    compatible = <span class="s">"zinitix,bt541_ts_device"</span>;
+    reg = &lt;<span class="n">0x20</span>&gt;;
+    <span class="c">/* reset: GPIO64 · irq: GPIO65 */</span>
+    zinitix,x_resolution = &lt;<span class="n">319</span>&gt;;
+    zinitix,y_resolution = &lt;<span class="n">359</span>&gt;;
+};
+
+<span class="c">/* 显示：面板命令表与 320×360 参数 */</span>
+panel {
+    compatible = <span class="s">"qcom,mdss_dsi_tianma_rm69092_qvga_cmd"</span>;
+    <span class="c">/* TE 24 · reset 60 · enable 69 · avdden 47 */</span>
+};</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABI -->
+  <section id="abi">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">06 · ABI Cheat Sheet</div>
+        <h2>用户态看到的那些“文件”</h2>
+        <p>Android 的 HAL 与厂商守护进程并不直接调用内核函数，而是通过 sysfs、procfs、字符设备、ioctl 和 Netlink 与驱动对话。这些路径就是逆向移植时要对齐的真实 ABI。</p>
+      </div>
+
+      <div class="abi-table-wrap reveal">
+        <table>
+          <thead><tr><th>路径 / 接口</th><th>所属驱动</th><th>用途</th></tr></thead>
+          <tbody>
+            <tr><td>/sys/class/xtc/&lt;name&gt;</td><td>xtc_misc</td><td>指向输入设备的符号链接；如 accel、tp，供传感器 HAL 与触摸校准工具直接访问</td></tr>
+            <tr><td>/sys/class/xtc/accel/accel/enable</td><td>bbdpl</td><td>传感器使能属性（链接先进入 input 设备目录，再到传感器属性）</td></tr>
+            <tr><td>/sys/kernel/xtc_msg_hub/msg_hub</td><td>xtc_msg_hub</td><td>读守护进程在线状态（-1 / 1）；写 0x124 字节消息转发给守护进程</td></tr>
+            <tr><td>/sys/kernel/xtc_msg_hub/msg_switch</td><td>xtc_msg_hub</td><td>消息转发开关：读 0/1，写 on/off</td></tr>
+            <tr><td>Netlink protocol 23</td><td>xtc_msg_hub</td><td>用户态守护进程与内核消息中心握手，接收转发消息并回复 ack</td></tr>
+            <tr><td>/proc/xtchall</td><td>xtc_hall</td><td>霍尔传感器当前电平状态</td></tr>
+            <tr><td>/proc/bluetooth/sleep/*</td><td>xtc_bt_lpm</td><td>lpm、proto、btwake、btwrite、hostwake、asleep 等 BlueSleep 接口</td></tr>
+            <tr><td>/dev/btpower</td><td>xtc_bt_power</td><td>蓝牙供电控制 ioctl（0xbfad / 0xbfae）与 rfkill</td></tr>
+            <tr><td>/dev/sensors</td><td>sensors_ssc</td><td>DSPS 慢速定时器读取 ioctl（0x80046403）</td></tr>
+            <tr><td>/sys/kernel/boot_slpi/{boot,ssr}</td><td>sensors_ssc</td><td>启动/关闭 SLPI，或请求子系统重启</td></tr>
+            <tr><td>/dev/bbd_* · /dev/MODULE_*</td><td>bbdpl</td><td>BBD 控制、补丁、原始帧、GPS/传感器模块多路复用与 HSI 数据</td></tr>
+            <tr><td>/sys/bbd/*</td><td>bbdpl</td><td>相机模式、EIS/OIS、压力测量、WiFi 扫描、MCU 日志等厂商属性</td></tr>
+            <tr><td>/dev/pn553</td><td>pn544</td><td>NFC 与 eSE 电源 / 访问状态 ioctl</td></tr>
+            <tr><td>/sys/.../short_test</td><td>zinitix_bt541</td><td>触摸短测试；同类属性还有 fw_ver、camera_waterdetect、multiorder 等</td></tr>
+            <tr><td>/sys/kernel/debug/xtc_vibrator/enable</td><td>xtc_vibrator</td><td>振动调试开关；sysfs 另有 play 与 xtc_vib</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="abi-note reveal">
+        <span class="tag cyan">sysfs</span>
+        <span class="tag blue">procfs</span>
+        <span class="tag violet">miscdevice + ioctl</span>
+        <span class="tag amber">Netlink 23</span>
+        <span class="tag">relay / input / ASoC</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- VERIFY -->
+  <section id="verify">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">07 · Method &amp; Verification</div>
+        <h2>这些结论是怎么来的</h2>
+        <p>整个过程从完整分区 dump 开始，经过设备树提取、内核符号与反编译分析、协议回归，最后落到可编译的 C 驱动。验证不只看“能不能加载”，还要对齐用户态 ABI 与协议帧。</p>
+      </div>
+
+      <div class="method-grid reveal">
+        <div class="method"><div class="m-num">STEP 01</div><h3>分区 dump</h3><p>通过 root 权限拉取 56 个原始分区镜像（约 3.0 GiB），校验 md5，另恢复部分 userdata。</p></div>
+        <div class="method"><div class="m-num">STEP 02</div><h3>DTB / vmlinux</h3><p>合并运行时 DTB + DTBO，提取 vmlinux 符号表、vendor 模块与反编译代码，确认硬件参数与 ABI。</p></div>
+        <div class="method"><div class="m-num">STEP 03</div><h3>协议还原</h3><p>从反汇编与实机只读检查中还原 ioctl、Netlink、sysfs 属性语义、帧格式与寄存器序列。</p></div>
+        <div class="method"><div class="m-num">STEP 04</div><h3>Clean 实现</h3><p>基于公开 GPL 源码移植或 clean-room 重写，全部适配 4.9.193 与 5.4.210 双内核。</p></div>
+        <div class="method"><div class="m-num">STEP 05</div><h3>QEMU 回归</h3><p>用 ARM virt 内核与 initramfs 加载 15 个模块，验证 sysfs/proc/dev、ioctl、Netlink、协议帧与资源链接。</p></div>
+      </div>
+
+      <div class="verify-band reveal">
+        <div class="v-stat"><div class="v">15 / 15</div><div class="l">模块双内核 clean 编译（4.9.193 · 5.4.210）</div></div>
+        <div class="v-stat"><div class="v">28 PASS</div><div class="l">6 份 QEMU 日志中的显式 PASS 断言 · 0 FAIL</div></div>
+        <div class="v-stat"><div class="v">0</div><div class="l">日志中的 WARNING / BUG / Call Trace</div></div>
+        <div class="v-stat"><div class="v">56</div><div class="l">原始分区镜像 · 2 套内核 · 15 个驱动模块</div></div>
+      </div>
+
+      <div class="unported card reveal">
+        <h3>尚未 clean 移植的厂商私有栈</h3>
+        <p>它们依赖 Qualcomm / Broadcom 私有 ABI、不可替代固件，或缺少公开协议文档；需要厂商源码、协议资料或硬件数据才能继续：</p>
+        <div class="chip-list">
+          <span>camera_msm · MSM CCI/ISP</span>
+          <span>emmc_hcgc · msm 私有扩展</span>
+          <span>pm660_power / xtc_battery · SMB2 + FG gen3</span>
+          <span>wifi_bcmdhd / wifi_pronto</span>
+          <span>audio_fs19xx · 反编译约 6.4k 行</span>
+          <span>audio_qcom / ADSP / WCD</span>
+          <span>xtc_lastkmsg · 固定 bootlog 内存</span>
+        </div>
+      </div>
+
+      <div class="quote reveal"><b>边界说明：</b>QEMU 验证覆盖模块加载、ABI 路径、ioctl、Netlink 与协议帧解析，证明的是“驱动可以按预期运行并与用户态契约对齐”；它不等价于真实硬件的电气时序、固件握手与全部外设行为验证。真机侧仍以只读 ABI 对照与实机日志为准。</div>
+
+      <div class="repo-panel card reveal">
+        <div>
+          <div class="kicker" style="margin-bottom:8px">Open Source · GitHub</div>
+          <h3>完整源码、设备树与验证日志都在仓库</h3>
+          <p>仓库包含 15 个驱动模块、ND01 设备树片段、4.9.193 / 5.4.210 预编译模块、QEMU 测试脚本与 6 份验证日志，以及中英文 README。欢迎直接查看、下载或对照复现。</p>
+          <a class="repo-btn" href="https://github.com/ASHM2011/caremiumos-xtc-drivers" target="_blank" rel="noopener">ASHM2011 / caremiumos-xtc-drivers ↗</a>
+        </div>
+        <div class="tree"><b>caremiumos-xtc-drivers/</b>
+├─ <b>drivers/</b>        <span># 15 个 clean / GPL 驱动</span>
+├─ <b>dts/</b>            <span># ND01 片段 + QEMU overlays</span>
+├─ <b>include/</b>        <span># 4.9 / 5.4 兼容头</span>
+├─ <b>prebuilt/</b>       <span># linux-4.9.193-arm / 5.4.210-arm</span>
+├─ <b>qemu/</b>           <span># init 测试与 6 份 smoke 日志</span>
+├─ <b>site/</b>           <span># 本站点源码</span>
+├─ README.md          <span># 中文说明</span>
+├── README.en.md      <span># English README</span>
+└── LICENSE           <span># GPL-2.0</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div><div class="foot-brand">XTC Z9 / ND01 · LOW-LEVEL FIELD GUIDE</div><div>基于设备 dump、运行时设备树、内核日志、vmlinux 分析与 clean 驱动仓库整理 · 仅供学习与研究</div></div>
+    <div class="foot-links">
+      <a href="#overview">概览</a>
+      <a href="#boot">启动链</a>
+      <a href="#drivers">驱动</a>
+      <a href="https://github.com/ASHM2011/caremiumos-xtc-drivers" target="_blank" rel="noopener">GitHub ↗</a>
+      <a href="#top">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+
+  var bootSteps = [
+    {
+      title:'PBL · 上电与 ROM 引导',
+      phase:'BOOTROM',
+      desc:'SoC 内置 Boot ROM 在复位后首先执行。它根据启动引脚与熔丝配置选择启动介质，从 eMMC 的 sbl1 分区读取第一阶段引导镜像并移交控制权。',
+      boxes:[
+        ['所在位置','SoC 内部 Boot ROM → eMMC sbl1'],
+        ['关键动作','复位、启动介质选择、加载 SBL1'],
+        ['镜像特征','sbl1.img 为 32-bit ARM ELF'],
+        ['下一阶段','SBL1 接管 DDR 与安全环境初始化']
+      ],
+      evidence:['sbl1.img','ELF 32-bit ARM','eMMC 512K 分区']
+    },
+    {
+      title:'SBL1 · 二级引导与安全环境',
+      phase:'SECONDARY BOOT',
+      desc:'SBL1 初始化 DDR、时钟与电源管理，加载并校验 TrustZone、RPM、设备配置等镜像，为后续应用处理器引导准备好运行环境。',
+      boxes:[
+        ['所在分区','sbl1（512 KB）'],
+        ['协同镜像','tz（2 MB）、rpm（512 KB）、devcfg（256 KB）'],
+        ['关键动作','DDR 初始化、时钟/电源配置、安全镜像加载'],
+        ['下一阶段','跳转到 aboot 分区中的 LK']
+      ],
+      evidence:['sbl1 ELF','tz / rpm / devcfg 分区','PMIC PM660 日志']
+    },
+    {
+      title:'LK / aboot · 应用引导程序',
+      phase:'APPLICATION BOOT',
+      desc:'aboot 分区里是 Little Kernel 应用引导程序。它读取 vbmeta 与 boot.img，按 DTBO 指定索引选择并合并设备树，把启动参数写入 androidboot.*，然后跳转到内核。',
+      boxes:[
+        ['所在分区','aboot（3 MB）· ELF 32-bit ARM'],
+        ['镜像格式','Android bootimg：kernel + ramdisk，page size 2048'],
+        ['设备树选择','androidboot.dtb_idx=21 · dtbo_idx=11'],
+        ['启动状态','verifiedbootstate=orange · device_state=unlocked · veritymode=enforcing']
+      ],
+      evidence:['aboot.img 字符串','boot.img header','kernel cmdline'],
+      note:'cmdline 还包含 mdss_panel_name=qcom,mdss_dsi_tianma_rm69092_qvga_cmd、baseband=msm 以及多条 androidboot.xtc.* 自定义参数。'
+    },
+    {
+      title:'Linux Kernel · 4.9.193-perf',
+      phase:'KERNEL',
+      desc:'内核启动后解析 FDT，按 compatible 逐个 probe 平台、I²C、SPI、ASoC、Input 等驱动；初始化 remoteproc 加载 modem / dsp / slpi 固件，挂载根文件系统并执行 /init。',
+      boxes:[
+        ['内核版本','Linux 4.9.193-perf · #1 SMP PREEMPT · gcc 4.9.x'],
+        ['CPU / 内存','ARMv7 4×Cortex-A53 · 926720K 总内存'],
+        ['设备树','运行时 dtb_idx=21 + dtbo_idx=11'],
+        ['驱动模型','platform_driver / i2c_driver / spi / ASoC / input / remoteproc']
+      ],
+      evidence:['kdmesg 版本行','vmlinux.elf','merged DTB','DT compatible 表']
+    },
+    {
+      title:'Android init · 用户态起点',
+      phase:'INIT',
+      desc:'Android init 的 first stage 完成挂载、SELinux 初始化与 property_service；second stage 解析 init.rc、vendor 下的 init.qcom.rc、各 HAL 的 .rc 以及 init.zygote32.rc。',
+      boxes:[
+        ['first stage','挂载分区、restorecon、创建 /dev/socket/property_service'],
+        ['second stage','解析 /init.rc 与 /vendor/etc/init/hw/init.qcom.rc'],
+        ['SELinux','日志显示启动于 permissive 模式'],
+        ['服务来源','/system/etc/init 与 /vendor/etc/init']
+      ],
+      evidence:['init first stage started','Android DT directory','SELinux permissive'],
+      note:'ramdisk 中可见 ueventd、watchdogd、adbd、init.zygote32.rc 以及 Magisk overlay 痕迹。'
+    },
+    {
+      title:'Native services & HAL',
+      phase:'SERVICES',
+      desc:'init 按 rc 文件拉起原生服务与 HIDL HAL：servicemanager、hwservicemanager、logd、vold、lmkd、adbd、qseecomd，以及 NFC、蓝牙、相机、Wi-Fi、电源、热管理等厂商 HAL。',
+      boxes:[
+        ['核心服务','servicemanager · hwservicemanager · logd · vold'],
+        ['系统管理','lmkd · healthd · adbd · qseecomd · keystore'],
+        ['厂商 HAL','android.hardware.nfc / bluetooth / camera / wifi / power / thermal'],
+        ['小天才组件','XTC 私有守护进程与厂商 HAL 服务']
+      ],
+      evidence:['kdmesg init 服务列表','vendor/etc/init/*.rc','system/etc/init/*.rc']
+    },
+    {
+      title:'Framework & UI · Zygote → SystemServer',
+      phase:'ANDROID',
+      desc:'zygote32 孵化应用进程，SystemServer 注册系统服务，SurfaceFlinger 与 bootanim 接管显示，最终进入桌面。小天才的传感器、消息、振动、触摸等私有 ABI 在这个阶段被用户态服务使用。',
+      boxes:[
+        ['Zygote','init.zygote32.rc · 32-bit 应用进程'],
+        ['Framework','SystemServer · ActivityManager · PackageManager'],
+        ['显示','SurfaceFlinger · bootanim · Tianma RM69092 DSI'],
+        ['厂商 ABI','/sys/class/xtc · /sys/kernel/xtc_msg_hub · /dev/*']
+      ],
+      evidence:['init.zygote32.rc','system build prop: API 27','ABI 实测路径']
+    }
+  ];
+
+  var detail = document.getElementById('bootDetail');
+  var stepBtns = Array.prototype.slice.call(document.querySelectorAll('.step-btn'));
+
+  function renderStep(i){
+    var s = bootSteps[i];
+    if(!s || !detail) return;
+    var boxHtml = s.boxes.map(function(b){
+      return '<div class="detail-box"><span class="k">' + b[0] + '</span><span class="v">' + b[1] + '</span></div>';
+    }).join('');
+    var evHtml = s.evidence.map(function(e, idx){
+      return '<span class="tag ' + (idx === 0 ? 'cyan' : '') + '">' + e + '</span>';
+    }).join('');
+    var noteHtml = s.note ? '<div class="note">' + s.note + '</div>' : '';
+    detail.innerHTML =
+      '<div class="boot-detail-top"><h3>' + s.title + '</h3><span class="phase">' + s.phase + '</span></div>' +
+      '<p>' + s.desc + '</p>' +
+      '<div class="detail-grid">' + boxHtml + '</div>' +
+      '<div class="evidence-list">' + evHtml + '</div>' + noteHtml;
+  }
+
+  stepBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      stepBtns.forEach(function(b){
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      renderStep(Number(btn.getAttribute('data-step')));
+    });
+  });
+
+  var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.filter-btn'));
+  var driverCards = Array.prototype.slice.call(document.querySelectorAll('.driver-card'));
+  filterBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var f = btn.getAttribute('data-filter');
+      filterBtns.forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      driverCards.forEach(function(card){
+        var show = f === 'all' || card.getAttribute('data-cat') === f;
+        card.classList.toggle('is-hidden', !show);
+      });
+    });
+  });
+
+  var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    revealEls.forEach(function(el){ io.observe(el); });
+  } else {
+    revealEls.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  var progress = document.getElementById('progress');
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-links a[href^="#"]'));
+  var sections = navLinks.map(function(a){
+    var id = a.getAttribute('href').slice(1);
+    return document.getElementById(id);
+  });
+  function onScroll(){
+    var doc = document.documentElement;
+    var max = doc.scrollHeight - doc.clientHeight;
+    var pct = max > 0 ? (doc.scrollTop || document.body.scrollTop) / max : 0;
+    if(progress) progress.style.width = (pct * 100).toFixed(2) + '%';
+
+    var pos = (window.scrollY || doc.scrollTop) + 130;
+    var current = -1;
+    sections.forEach(function(sec, idx){
+      if(sec && sec.offsetTop <= pos) current = idx;
+    });
+    navLinks.forEach(function(a, idx){
+      a.classList.toggle('active', idx === current);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>
